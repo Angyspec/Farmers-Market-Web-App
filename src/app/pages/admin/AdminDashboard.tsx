@@ -2,7 +2,9 @@ import { useNavigate } from 'react-router';
 import { Users, Package, ShoppingBag, DollarSign, TrendingUp, CheckCircle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { useAuth } from '../../contexts/AuthContext';
-import { mockUsers, mockProducts, mockOrders } from '../../data/mockData';
+import { useUsers } from '../../hooks/useUsers';
+import { useProducts } from '../../hooks/useProducts';
+import { useOrders } from '../../hooks/useOrders';
 
 export function AdminDashboard() {
   const navigate = useNavigate();
@@ -13,13 +15,17 @@ export function AdminDashboard() {
     return null;
   }
 
-  const totalUsers = mockUsers.length;
-  const farmers = mockUsers.filter(u => u.role === 'farmer');
-  const buyers = mockUsers.filter(u => u.role === 'buyer');
+  const { users } = useUsers();
+  const { products } = useProducts();
+  const { orders } = useOrders();
+
+  const totalUsers = users.length;
+  const farmers = users.filter(u => u.role === 'farmer');
+  const buyers = users.filter(u => u.role === 'buyer');
   const pendingFarmers = farmers.filter(f => !f.approved).length;
-  const totalProducts = mockProducts.length;
-  const totalOrders = mockOrders.length;
-  const totalRevenue = mockOrders.reduce((sum, order) => sum + order.total, 0);
+  const totalProducts = products.length;
+  const totalOrders = orders.length;
+  const totalRevenue = orders.reduce((sum, order) => sum + order.total, 0);
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('en-NG', {
@@ -166,7 +172,7 @@ export function AdminDashboard() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {mockUsers.slice(-5).reverse().map((u) => (
+                {users.slice(-5).reverse().map((u) => (
                   <div key={u.id} className="flex items-center justify-between">
                     <div>
                       <p className="font-medium">{u.name}</p>
@@ -193,7 +199,7 @@ export function AdminDashboard() {
             </CardHeader>
             <CardContent>
               <div className="space-y-4">
-                {mockOrders.slice(-5).reverse().map((order) => (
+                {orders.slice(-5).reverse().map((order) => (
                   <div key={order.id} className="flex items-center justify-between">
                     <div>
                       <p className="font-medium">{order.id}</p>

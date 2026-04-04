@@ -2,13 +2,21 @@ import { useParams, useNavigate } from 'react-router';
 import { CheckCircle, Package, Home } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Card, CardContent } from '../components/ui/card';
-import { mockOrders } from '../data/mockData';
+import { useOrder } from '../hooks/useOrders';
 
 export function OrderConfirmation() {
   const { orderId } = useParams<{ orderId: string }>();
   const navigate = useNavigate();
 
-  const order = mockOrders.find(o => o.id === orderId);
+  const { order, loading } = useOrder(orderId);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600"></div>
+      </div>
+    );
+  }
 
   if (!order) {
     return (

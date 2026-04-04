@@ -4,11 +4,12 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { ProductCard } from '../components/ProductCard';
 import { Card, CardContent } from '../components/ui/card';
-import { mockProducts, categories } from '../data/mockData';
+import { useProducts } from '../hooks/useProducts';
 
 export function Home() {
   const navigate = useNavigate();
-  const featuredProducts = mockProducts.slice(0, 6);
+  const { products, categories, loading } = useProducts();
+  const featuredProducts = products.slice(0, 6);
 
   return (
     <div className="min-h-screen">

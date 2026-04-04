@@ -6,7 +6,7 @@ import { Card, CardContent } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { useCart } from '../contexts/CartContext';
 import { useAuth } from '../contexts/AuthContext';
-import { mockProducts } from '../data/mockData';
+import { useProduct } from '../hooks/useProducts';
 import { toast } from 'sonner';
 
 export function ProductDetail() {
@@ -17,7 +17,15 @@ export function ProductDetail() {
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
 
-  const product = mockProducts.find(p => p.id === id);
+  const { product, loading } = useProduct(id);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-green-600"></div>
+      </div>
+    );
+  }
 
   if (!product) {
     return (

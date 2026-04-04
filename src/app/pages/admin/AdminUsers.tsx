@@ -14,7 +14,8 @@ import {
 } from '../../components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
 import { useAuth } from '../../contexts/AuthContext';
-import { mockUsers } from '../../data/mockData';
+import { useUsers } from '../../hooks/useUsers';
+import { useProducts } from '../../hooks/useProducts';
 import { toast } from 'sonner';
 
 export function AdminUsers() {
@@ -27,6 +28,9 @@ export function AdminUsers() {
     return null;
   }
 
+  const { users, updateUser } = useUsers();
+  const { products } = useProducts();
+
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-NG', {
       year: 'numeric',
@@ -35,31 +39,29 @@ export function AdminUsers() {
     });
   };
 
-  const handleApproveUser = (userId: string) => {
-    const userToApprove = mockUsers.find(u => u.id === userId);
-    if (userToApprove) {
-      userToApprove.approved = true;
-      toast.success(`${userToApprove.name} has been approved`);
-      setRefreshKey(prev => prev + 1);
+  const handleApproveUser = async (userId: string) => {
+    try {
+      await updateUser(userId, { approved: true });
+      const userToApprove = users.find(u => u.id === userId);
+      toast.success(`${userToApprove?.name || 'User'} has been approved`);
+    } catch {
+      toast.error('Failed to approve user');
     }
   };
 
-  const handleRejectUser = (userId: string) => {
-    const userToReject = mockUsers.find(u => u.id === userId);
-    if (userToReject) {
-      const index = mockUsers.findIndex(u => u.id === userId);
-      if (index > -1) {
-        mockUsers.splice(index, 1);
-        toast.success('User has been rejected and removed');
-        setRefreshKey(prev => prev + 1);
-      }
+  const handleRejectUser = async (userId: string) => {
+    try {
+      await updateUser(userId, { approved: false });
+      toast.success('User has been rejected');
+    } catch {
+      toast.error('Failed to reject user');
     }
   };
 
-  const allUsers = mockUsers.filter(u => u.role !== 'admin');
-  const buyers = mockUsers.filter(u => u.role === 'buyer');
-  const farmers = mockUsers.filter(u => u.role === 'farmer' && u.approved);
-  const pendingFarmers = mockUsers.filter(u => u.role === 'farmer' && !u.approved);
+  const allUsers = users.filter(u => u.role !== 'admin');
+  const buyers = users.filter(u => u.role === 'buyer');
+  const farmers = users.filter(u => u.role === 'farmer' && u.approved);
+  const pendingFarmers = users.filter(u => u.role === 'farmer' && !u.approved);
 
   return (
     <div className="min-h-screen bg-gray-50 py-8">
@@ -184,7 +186,7 @@ export function AdminUsers() {
                     </TableHeader>
                     <TableBody>
                       {farmers.map((u) => {
-                        const productCount = mockProducts.filter(p => p.farmerId === u.id).length;
+                        const productCount = products.filter(p => p.farmerId === u.id).length;
                         return (
                           <TableRow key={u.id}>
                             <TableCell className="font-medium">{u.name}</TableCell>

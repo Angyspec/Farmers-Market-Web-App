@@ -7,12 +7,13 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Slider } from '../components/ui/slider';
-import { mockProducts, categories } from '../data/mockData';
+import { useProducts } from '../hooks/useProducts';
 
 export function Products() {
   const [searchParams, setSearchParams] = useSearchParams();
   const categoryParam = searchParams.get('category');
   
+  const { products, categories, loading } = useProducts();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(categoryParam || 'all');
   const [selectedLocation, setSelectedLocation] = useState('all');
@@ -20,12 +21,12 @@ export function Products() {
   const [sortBy, setSortBy] = useState('newest');
 
   const locations = useMemo(() => {
-    const uniqueLocations = [...new Set(mockProducts.map(p => p.farmerLocation))];
+    const uniqueLocations = [...new Set(products.map(p => p.farmerLocation))];
     return uniqueLocations;
-  }, []);
+  }, [products]);
 
   const filteredProducts = useMemo(() => {
-    let filtered = [...mockProducts];
+    let filtered = [...products];
 
     // Search filter
     if (searchQuery) {
@@ -64,7 +65,7 @@ export function Products() {
     }
 
     return filtered;
-  }, [searchQuery, selectedCategory, selectedLocation, priceRange, sortBy]);
+  }, [products, searchQuery, selectedCategory, selectedLocation, priceRange, sortBy]);
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('en-NG', {

@@ -8,7 +8,7 @@ import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { useCart } from '../contexts/CartContext';
 import { useAuth } from '../contexts/AuthContext';
-import { mockOrders } from '../data/mockData';
+import { addOrder } from '../hooks/useOrders';
 import { toast } from 'sonner';
 import type { Order } from '../types';
 
@@ -55,13 +55,12 @@ export function Checkout() {
     setShowPaymentModal(true);
 
     // Simulate payment processing
-    setTimeout(() => {
+    setTimeout(async () => {
       const success = Math.random() > 0.1; // 90% success rate
 
       if (success) {
-        // Create order
-        const order: Order = {
-          id: `ORD${Date.now()}`,
+        // Create order in Firestore
+        const orderData: Omit<Order, 'id'> = {
           buyerId: user!.id,
           buyerName: data.name,
           buyerEmail: user!.email,
@@ -81,13 +80,19 @@ export function Checkout() {
           createdAt: new Date().toISOString(),
         };
 
-        mockOrders.push(order);
-        clearCart();
-        setShowPaymentModal(false);
-        setIsProcessing(false);
-        
-        toast.success('Payment successful!');
-        navigate(`/order-confirmation/${order.id}`);
+        try {
+          const orderId = await addOrder(orderData);
+          clearCart();
+          setShowPaymentModal(false);
+          setIsProcessing(false);
+          
+          toast.success('Payment successful!');
+          navigate(`/order-confirmation/${orderId}`);
+        } catch {
+          setShowPaymentModal(false);
+          setIsProcessing(false);
+          toast.error('Failed to create order. Please try again.');
+        }
       } else {
         setShowPaymentModal(false);
         setIsProcessing(false);

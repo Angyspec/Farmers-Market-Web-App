@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { ArrowLeft, Save } from 'lucide-react';
@@ -8,7 +9,7 @@ import { Textarea } from '../../components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
 import { useAuth } from '../../contexts/AuthContext';
-import { mockProducts, categories } from '../../data/mockData';
+import { useProducts, useProduct, addProduct, updateProduct } from '../../hooks/useProducts';
 import { toast } from 'sonner';
 
 interface ProductFormData {
@@ -28,41 +29,48 @@ export function ProductForm() {
   const { user } = useAuth();
   const isEditing = !!id;
 
-  if (!user || user.role !== 'farmer') {
-    navigate('/');
-    return null;
-  }
-
-  const existingProduct = isEditing ? mockProducts.find(p => p.id === id) : null;
+  const { product: existingProduct, loading: productLoading } = useProduct(id);
+  const { categories } = useProducts();
 
   const {
     register,
     handleSubmit,
     setValue,
     watch,
+    reset,
     formState: { errors },
-  } = useForm<ProductFormData>({
-    defaultValues: existingProduct ? {
-      name: existingProduct.name,
-      description: existingProduct.description,
-      category: existingProduct.category,
-      price: existingProduct.price,
-      unit: existingProduct.unit,
-      minimumOrder: existingProduct.minimumOrder,
-      availableQuantity: existingProduct.availableQuantity,
-      imageUrl: existingProduct.images[0],
-    } : undefined,
-  });
+  } = useForm<ProductFormData>();
+
+  useEffect(() => {
+    if (existingProduct) {
+      reset({
+        name: existingProduct.name,
+        description: existingProduct.description,
+        category: existingProduct.category,
+        price: existingProduct.price,
+        unit: existingProduct.unit,
+        minimumOrder: existingProduct.minimumOrder,
+        availableQuantity: existingProduct.availableQuantity,
+        imageUrl: existingProduct.images[0],
+      });
+    }
+  }, [existingProduct, reset]);
 
   const selectedCategory = watch('category');
 
-  const onSubmit = (data: ProductFormData) => {
-    if (isEditing && existingProduct) {
-      // Update existing product
-      const index = mockProducts.findIndex(p => p.id === id);
-      if (index > -1) {
-        mockProducts[index] = {
-          ...existingProduct,
+  if (!user || user.role !== 'farmer') {
+    navigate('/');
+    return null;
+  }
+
+  if (isEditing && productLoading) {
+    return <div className="flex justify-center p-12">Loading product data...</div>;
+  }
+
+  const onSubmit = async (data: ProductFormData) => {
+    try {
+      if (isEditing && existingProduct) {
+        await updateProduct(id!, {
           name: data.name,
           description: data.description,
           category: data.category,
@@ -70,32 +78,30 @@ export function ProductForm() {
           unit: data.unit,
           minimumOrder: Number(data.minimumOrder),
           availableQuantity: Number(data.availableQuantity),
-          images: [data.imageUrl],
-        };
+          images: [data.imageUrl || existingProduct.images[0]],
+        });
         toast.success('Product updated successfully');
+      } else {
+        await addProduct({
+          name: data.name,
+          description: data.description,
+          category: data.category,
+          images: [data.imageUrl || 'https://images.unsplash.com/photo-1574963835594-61eede2070dc?w=400'],
+          price: Number(data.price),
+          unit: data.unit,
+          minimumOrder: Number(data.minimumOrder),
+          availableQuantity: Number(data.availableQuantity),
+          farmerId: user.id,
+          farmerName: user.name,
+          farmerLocation: user.location || 'Nigeria',
+          createdAt: new Date().toISOString(),
+        });
+        toast.success('Product added successfully');
       }
-    } else {
-      // Create new product
-      const newProduct = {
-        id: Date.now().toString(),
-        name: data.name,
-        description: data.description,
-        category: data.category,
-        images: [data.imageUrl || 'https://images.unsplash.com/photo-1574963835594-61eede2070dc?w=400'],
-        price: Number(data.price),
-        unit: data.unit,
-        minimumOrder: Number(data.minimumOrder),
-        availableQuantity: Number(data.availableQuantity),
-        farmerId: user.id,
-        farmerName: user.name,
-        farmerLocation: user.location || 'Nigeria',
-        createdAt: new Date().toISOString(),
-      };
-      mockProducts.push(newProduct);
-      toast.success('Product added successfully');
+      navigate('/farmer/products');
+    } catch {
+      toast.error('Failed to save product');
     }
-    
-    navigate('/farmer/products');
   };
 
   return (

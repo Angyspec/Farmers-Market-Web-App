@@ -1,44 +1,74 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import {
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+} from 'firebase/auth';
+import { auth } from '../services/firebase';
+import { getUserById, createUser } from '../services/firestore';
 import type { User } from '../types';
-import { mockUsers } from '../data/mockData';
 
 interface AuthContextType {
   user: User | null;
   login: (email: string, password: string) => Promise<boolean>;
-  register: (email: string, password: string, name: string, role: 'buyer' | 'farmer', phone?: string, location?: string) => Promise<boolean>;
+  register: (
+    email: string,
+    password: string,
+    name: string,
+    role: 'buyer' | 'farmer',
+    phone?: string,
+    location?: string,
+  ) => Promise<boolean>;
   logout: () => void;
   isAuthenticated: boolean;
+  loading: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Load user from localStorage on mount
-    const savedUser = localStorage.getItem('currentUser');
-    if (savedUser) {
-      setUser(JSON.parse(savedUser));
-    }
+    const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
+      if (firebaseUser) {
+        const profile = await getUserById(firebaseUser.uid);
+        if (profile) {
+          setUser(profile);
+        } else {
+          // Firebase Auth user exists but no Firestore profile — sign out
+          await signOut(auth);
+          setUser(null);
+        }
+      } else {
+        setUser(null);
+      }
+      setLoading(false);
+    });
+
+    return unsub;
   }, []);
 
   const login = async (email: string, password: string): Promise<boolean> => {
-    // Mock authentication - in real app, this would call an API
-    const foundUser = mockUsers.find(u => u.email === email);
-    
-    if (foundUser) {
-      // Check if farmer account is approved
-      if (foundUser.role === 'farmer' && !foundUser.approved) {
-        return false; // Account pending approval
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email, password);
+      const profile = await getUserById(cred.user.uid);
+
+      if (!profile) return false;
+
+      // Check farmer approval
+      if (profile.role === 'farmer' && !profile.approved) {
+        await signOut(auth);
+        return false;
       }
-      
-      setUser(foundUser);
-      localStorage.setItem('currentUser', JSON.stringify(foundUser));
+
+      setUser(profile);
       return true;
+    } catch {
+      return false;
     }
-    
-    return false;
   };
 
   const register = async (
@@ -47,38 +77,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     name: string,
     role: 'buyer' | 'farmer',
     phone?: string,
-    location?: string
+    location?: string,
   ): Promise<boolean> => {
-    // Mock registration - in real app, this would call an API
-    const existingUser = mockUsers.find(u => u.email === email);
-    if (existingUser) {
-      return false; // User already exists
+    try {
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+
+      const newUser: Omit<User, 'id'> = {
+        email,
+        name,
+        role,
+        phone,
+        location,
+        createdAt: new Date().toISOString(),
+        approved: role === 'buyer', // Buyers auto-approved
+      };
+
+      await createUser(cred.user.uid, newUser);
+
+      if (role === 'buyer') {
+        setUser({ id: cred.user.uid, ...newUser });
+      }
+
+      return true;
+    } catch {
+      return false;
     }
-
-    const newUser: User = {
-      id: Date.now().toString(),
-      email,
-      name,
-      role,
-      phone,
-      location,
-      createdAt: new Date().toISOString(),
-      approved: role === 'buyer', // Buyers auto-approved, farmers need approval
-    };
-
-    mockUsers.push(newUser);
-
-    if (role === 'buyer') {
-      setUser(newUser);
-      localStorage.setItem('currentUser', JSON.stringify(newUser));
-    }
-
-    return true;
   };
 
   const logout = () => {
+    signOut(auth);
     setUser(null);
-    localStorage.removeItem('currentUser');
   };
 
   return (
@@ -89,6 +117,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         register,
         logout,
         isAuthenticated: !!user,
+        loading,
       }}
     >
       {children}

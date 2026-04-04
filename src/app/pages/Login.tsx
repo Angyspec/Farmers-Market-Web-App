@@ -117,7 +117,7 @@ export function Login() {
                 <p><strong>Buyer:</strong> john@example.com</p>
                 <p><strong>Farmer:</strong> amina@farm.com</p>
                 <p><strong>Admin:</strong> admin@farmersdeck.com</p>
-                <p className="text-gray-500 mt-2">Password: any password works</p>
+                <p className="text-gray-500 mt-2">Password: password123</p>
               </div>
             </div>
 

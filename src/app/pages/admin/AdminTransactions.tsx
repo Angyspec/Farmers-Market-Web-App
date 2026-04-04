@@ -11,7 +11,7 @@ import {
   TableRow,
 } from '../../components/ui/table';
 import { useAuth } from '../../contexts/AuthContext';
-import { mockOrders } from '../../data/mockData';
+import { useOrders } from '../../hooks/useOrders';
 
 export function AdminTransactions() {
   const navigate = useNavigate();
@@ -22,8 +22,10 @@ export function AdminTransactions() {
     return null;
   }
 
-  const totalRevenue = mockOrders.reduce((sum, order) => sum + order.total, 0);
-  const completedOrders = mockOrders.filter(o => o.paymentStatus === 'completed').length;
+  const { orders, loading } = useOrders();
+
+  const totalRevenue = orders.reduce((sum, order) => sum + order.total, 0);
+  const completedOrders = orders.filter(o => o.paymentStatus === 'completed').length;
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('en-NG', {
@@ -101,7 +103,7 @@ export function AdminTransactions() {
               <CardTitle className="text-lg">Total Orders</CardTitle>
             </CardHeader>
             <CardContent>
-              <p className="text-3xl font-bold">{mockOrders.length}</p>
+              <p className="text-3xl font-bold">{orders.length}</p>
             </CardContent>
           </Card>
 
@@ -112,7 +114,7 @@ export function AdminTransactions() {
             <CardContent>
               <p className="text-3xl font-bold">{completedOrders}</p>
               <p className="text-sm text-gray-500 mt-1">
-                {((completedOrders / mockOrders.length) * 100).toFixed(0)}% success rate
+                {orders.length > 0 && ((completedOrders / orders.length) * 100).toFixed(0)}% success rate
               </p>
             </CardContent>
           </Card>
@@ -138,7 +140,7 @@ export function AdminTransactions() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {mockOrders.map((order) => (
+                  {orders.map((order) => (
                     <TableRow key={order.id}>
                       <TableCell className="font-medium">{order.id}</TableCell>
                       <TableCell>{formatDate(order.createdAt)}</TableCell>

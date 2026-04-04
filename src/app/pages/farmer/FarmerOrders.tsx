@@ -11,7 +11,7 @@ import {
   TableRow,
 } from '../../components/ui/table';
 import { useAuth } from '../../contexts/AuthContext';
-import { mockOrders } from '../../data/mockData';
+import { useOrders } from '../../hooks/useOrders';
 
 export function FarmerOrders() {
   const navigate = useNavigate();
@@ -23,9 +23,7 @@ export function FarmerOrders() {
   }
 
   // Get orders that include farmer's products
-  const farmerOrders = mockOrders.filter(order =>
-    order.items.some(item => item.farmerId === user.id)
-  );
+  const { orders: farmerOrders, loading } = useOrders({ farmerId: user.id });
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('en-NG', {

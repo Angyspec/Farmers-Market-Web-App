@@ -23,7 +23,7 @@ import {
 } from '../../components/ui/alert-dialog';
 import { Badge } from '../../components/ui/badge';
 import { useAuth } from '../../contexts/AuthContext';
-import { mockProducts } from '../../data/mockData';
+import { useProducts, deleteProduct } from '../../hooks/useProducts';
 import { toast } from 'sonner';
 
 export function FarmerProducts() {
@@ -36,7 +36,7 @@ export function FarmerProducts() {
     return null;
   }
 
-  const farmerProducts = mockProducts.filter(p => p.farmerId === user.id);
+  const { products: farmerProducts, loading } = useProducts(user.id);
 
   const formatPrice = (price: number) => {
     return new Intl.NumberFormat('en-NG', {
@@ -46,13 +46,14 @@ export function FarmerProducts() {
     }).format(price);
   };
 
-  const handleDeleteProduct = () => {
+  const handleDeleteProduct = async () => {
     if (deleteProductId) {
-      const index = mockProducts.findIndex(p => p.id === deleteProductId);
-      if (index > -1) {
-        mockProducts.splice(index, 1);
+      try {
+        await deleteProduct(deleteProductId);
         toast.success('Product deleted successfully');
         setDeleteProductId(null);
+      } catch {
+        toast.error('Failed to delete product');
       }
     }
   };

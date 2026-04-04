@@ -3,7 +3,8 @@ import { Package, ShoppingBag, DollarSign, TrendingUp, Plus } from 'lucide-react
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { useAuth } from '../../contexts/AuthContext';
-import { mockProducts, mockOrders } from '../../data/mockData';
+import { useProducts } from '../../hooks/useProducts';
+import { useOrders } from '../../hooks/useOrders';
 
 export function FarmerDashboard() {
   const navigate = useNavigate();
@@ -15,10 +16,8 @@ export function FarmerDashboard() {
   }
 
   // Get farmer's products and orders
-  const farmerProducts = mockProducts.filter(p => p.farmerId === user.id);
-  const farmerOrders = mockOrders.filter(order =>
-    order.items.some(item => item.farmerId === user.id)
-  );
+  const { products: farmerProducts, loading: productsLoading } = useProducts(user.id);
+  const { orders: farmerOrders, loading: ordersLoading } = useOrders({ farmerId: user.id });
 
   const totalProducts = farmerProducts.length;
   const totalOrders = farmerOrders.length;
