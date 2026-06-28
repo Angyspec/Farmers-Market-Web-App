@@ -1,0 +1,250 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: Firebase Auth UID (userId)
+// Fields:
+//   - email: string (required, valid email format)
+//   - name: string (required, 1-100 chars)
+//   - role: string (required, 'buyer' | 'farmer' | 'admin')
+//   - phone: string (optional, 1-20 chars)
+//   - location: string (optional, 1-200 chars)
+//   - createdAt: string (required, ISO date string)
+//   - approved: bool (optional, only true for buyers or approved farmers)
+//
+// Collection: products
+// Document ID: Firestore generated ID
+// Fields:
+//   - name: string (required, 1-100 chars)
+//   - description: string (required, 1-2000 chars)
+//   - category: string (required, 1-50 chars)
+//   - images: list of strings (required, URLs)
+//   - price: number (required, positive)
+//   - unit: string (required, 1-20 chars)
+//   - minimumOrder: number (required, positive)
+//   - availableQuantity: number (required, non-negative)
+//   - farmerId: string (required, matches farmer's UID)
+//   - farmerName: string (required, 1-100 chars)
+//   - farmerLocation: string (required, 1-200 chars)
+//   - pricingTiers: list of maps (optional)
+//   - createdAt: string (required, ISO date string)
+//
+// Collection: orders
+// Document ID: Firestore generated ID
+// Fields:
+//   - buyerId: string (required, matches buyer's UID)
+//   - buyerName: string (required, 1-100 chars)
+//   - buyerEmail: string (required, valid email format)
+//   - items: list of maps (required)
+//   - subtotal: number (required, positive)
+//   - deliveryCost: number (required, non-negative)
+//   - total: number (required, positive)
+//   - shippingDetails: map (required)
+//   - status: string (required, 'pending'|'confirmed'|'shipped'|'delivered'|'cancelled')
+//   - paymentStatus: string (required, 'pending'|'completed'|'failed')
+//   - createdAt: string (required, ISO date string)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+
+    function isFarmer() {
+      return isAuthenticated() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'farmer';
+    }
+
+    function isApprovedFarmer() {
+      return isFarmer() &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.approved == true;
+    }
+
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidDateString(dateStr) {
+      // Regexp check for ISO 8601 format: YYYY-MM-DDTHH:MM:SS
+      // Note the double backslashes for escaping in rules matches function
+      return dateStr is string &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasRequiredFields(data, ['email', 'name', 'role', 'createdAt']) &&
+        hasOnlyAllowedFields(data, ['email', 'name', 'role', 'phone', 'location', 'createdAt', 'approved']) &&
+        data.email is string && isValidEmail(data.email) &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+        data.role in ['buyer', 'farmer', 'admin'] &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 20)) &&
+        (!('location' in data) || (data.location is string && data.location.size() <= 200)) &&
+        data.createdAt is string && isValidDateString(data.createdAt) &&
+        (!('approved' in data) || data.approved is bool);
+    }
+
+    function isValidProduct(data) {
+      return hasRequiredFields(data, [
+        'name', 'description', 'category', 'images', 'price', 'unit',
+        'minimumOrder', 'availableQuantity', 'farmerId', 'farmerName',
+        'farmerLocation', 'createdAt'
+      ]) &&
+        hasOnlyAllowedFields(data, [
+          'name', 'description', 'category', 'images', 'price', 'unit',
+          'minimumOrder', 'availableQuantity', 'farmerId', 'farmerName',
+          'farmerLocation', 'createdAt', 'pricingTiers'
+        ]) &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 100 &&
+        data.description is string && data.description.size() > 0 && data.description.size() <= 2000 &&
+        data.category is string && data.category.size() > 0 && data.category.size() <= 50 &&
+        data.images is list && data.images.size() > 0 && data.images.size() <= 10 &&
+        data.price is number && data.price > 0 &&
+        data.unit is string && data.unit.size() > 0 && data.unit.size() <= 20 &&
+        data.minimumOrder is number && data.minimumOrder > 0 &&
+        data.availableQuantity is number && data.availableQuantity >= 0 &&
+        data.farmerId is string && data.farmerId.size() > 0 &&
+        data.farmerName is string && data.farmerName.size() > 0 && data.farmerName.size() <= 100 &&
+        data.farmerLocation is string && data.farmerLocation.size() > 0 && data.farmerLocation.size() <= 200 &&
+        data.createdAt is string && isValidDateString(data.createdAt) &&
+        (!('pricingTiers' in data) || data.pricingTiers is list);
+    }
+
+    function isValidOrder(data) {
+      return hasRequiredFields(data, [
+        'buyerId', 'buyerName', 'buyerEmail', 'items', 'subtotal',
+        'deliveryCost', 'total', 'shippingDetails', 'status', 'paymentStatus',
+        'createdAt'
+      ]) &&
+        hasOnlyAllowedFields(data, [
+          'buyerId', 'buyerName', 'buyerEmail', 'items', 'subtotal',
+          'deliveryCost', 'total', 'shippingDetails', 'status', 'paymentStatus',
+          'createdAt'
+        ]) &&
+        data.buyerId is string && data.buyerId.size() > 0 &&
+        data.buyerName is string && data.buyerName.size() > 0 && data.buyerName.size() <= 100 &&
+        data.buyerEmail is string && isValidEmail(data.buyerEmail) &&
+        data.items is list && data.items.size() > 0 &&
+        data.subtotal is number && data.subtotal > 0 &&
+        data.deliveryCost is number && data.deliveryCost >= 0 &&
+        data.total is number && data.total > 0 &&
+        data.shippingDetails is map &&
+        data.status in ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] &&
+        data.paymentStatus in ['pending', 'completed', 'failed'] &&
+        data.createdAt is string && isValidDateString(data.createdAt);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (isOwner(userId) || isAdmin());
+      
+      allow create: if isAuthenticated() && isOwner(userId) && 
+        isValidUser(request.resource.data) &&
+        request.resource.data.role in ['buyer', 'farmer'] &&
+        (request.resource.data.role == 'buyer' ? request.resource.data.approved == true : request.resource.data.approved == false);
+        
+      allow update: if isAuthenticated() && (
+        isAdmin() || (
+          isOwner(userId) && 
+          isValidUser(request.resource.data) && 
+          request.resource.data.role == resource.data.role && 
+          request.resource.data.approved == resource.data.approved
+        )
+      );
+      
+      allow delete: if isAdmin();
+    }
+
+    match /products/{productId} {
+      allow read: if true;
+      
+      allow create: if isAuthenticated() && (
+        isAdmin() || (
+          isApprovedFarmer() && 
+          request.resource.data.farmerId == request.auth.uid && 
+          isValidProduct(request.resource.data)
+        )
+      );
+      
+      allow update: if isAuthenticated() && (
+        isAdmin() || (
+          isApprovedFarmer() && 
+          resource.data.farmerId == request.auth.uid && 
+          request.resource.data.farmerId == resource.data.farmerId && 
+          isValidProduct(request.resource.data)
+        )
+      );
+      
+      allow delete: if isAuthenticated() && (
+        isAdmin() || (
+          isApprovedFarmer() && 
+          resource.data.farmerId == request.auth.uid
+        )
+      );
+    }
+
+    match /orders/{orderId} {
+      allow read: if isAuthenticated() && (
+        isAdmin() || 
+        isFarmer() || 
+        resource.data.buyerId == request.auth.uid
+      );
+      
+      allow create: if isAuthenticated() && (
+        isAdmin() || (
+          request.resource.data.buyerId == request.auth.uid && 
+          isValidOrder(request.resource.data)
+        )
+      );
+      
+      allow update: if isAuthenticated() && (
+        isAdmin() || (
+          (resource.data.buyerId == request.auth.uid || isFarmer()) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+          request.resource.data.status in ['pending', 'confirmed', 'shipped', 'delivered', 'cancelled']
+        )
+      );
+      
+      allow delete: if isAdmin();
+    }
+  }
+}
